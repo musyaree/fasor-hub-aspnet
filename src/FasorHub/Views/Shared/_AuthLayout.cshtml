@@ -1,0 +1,32 @@
+@* Two panel frame for Login and Register; the page sets ViewData["Heading"] *@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <partial name="_Head" />
+</head>
+<body>
+  <main class="auth">
+    <section class="auth__brand" aria-label="@Msg.Get("ui_app_name")">
+      <div class="auth__wordmark">@Msg.Get("ui_app_name")</div>
+      <div>
+        <p class="auth__headline">@Msg.Get("ui_auth_headline")</p>
+        <p class="auth__subhead">@Msg.Get("ui_auth_subhead")</p>
+      </div>
+      <ul class="auth__facilities">
+        <li><span class="material-symbols-outlined" aria-hidden="true">sports_soccer</span>@Msg.Get("ui_auth_futsal")</li>
+        <li><span class="material-symbols-outlined" aria-hidden="true">sports_basketball</span>@Msg.Get("ui_auth_basketball")</li>
+        <li>@Msg.Get("ui_auth_badminton")</li>
+        <li><span class="material-symbols-outlined" aria-hidden="true">sports_tennis</span>@Msg.Get("ui_auth_tennis")</li>
+      </ul>
+    </section>
+
+    <section class="auth__panel" aria-label="@ViewData["Heading"]">
+      <div class="auth__panel-inner">
+        <h1 class="auth__title">@ViewData["Heading"]</h1>
+        @RenderBody()
+      </div>
+    </section>
+  </main>
+  <script src="~/js/app.js" asp-append-version="true"></script>
+</body>
+</html>

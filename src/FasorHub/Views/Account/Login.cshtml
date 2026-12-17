@@ -1,0 +1,53 @@
+@using FasorHub.Controllers
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = Msg.Get("ui_login");
+    ViewData["Heading"] = Msg.Get("ui_login");
+    string? error = ViewData["Error"] as string;
+    string? notice = TempData[AppController.FlashSuccessKey] as string;
+}
+<div class="auth__card">
+  @if (!string.IsNullOrEmpty(notice))
+  {
+    <div class="auth__notice" role="status">
+      <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+      @notice
+    </div>
+  }
+
+  <form method="post" action="/login">
+    @Html.AntiForgeryToken()
+
+    <div class="form-group">
+      <label class="form-label" for="email">@Msg.Get("ui_email")</label>
+      <input type="email" id="email" name="email" class="form-input" autocomplete="username"
+             placeholder="@Msg.Get("ui_email_placeholder")" value="@ViewData["Email"]" required autofocus
+             aria-invalid="@(error is null ? null : "true")" aria-describedby="@(error is null ? null : "form-error")">
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="password">@Msg.Get("ui_password")</label>
+      <div class="auth__password">
+        <input type="password" id="password" name="password" class="form-input" autocomplete="current-password"
+               placeholder="@Msg.Get("ui_password_placeholder")" required
+               aria-invalid="@(error is null ? null : "true")" aria-describedby="@(error is null ? null : "form-error")">
+        <button type="button" class="auth__reveal" data-toggle-password="password"
+                data-label-show="@Msg.Get("ui_show_password")" data-label-hide="@Msg.Get("ui_hide_password")"
+                aria-label="@Msg.Get("ui_show_password")">
+          <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+        </button>
+      </div>
+    </div>
+
+    @if (error is not null)
+    {
+      <div id="form-error" class="auth__error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">cancel</span><span>@error</span></div>
+    }
+
+    <button type="submit" class="btn btn--primary">@Msg.Get("ui_login")</button>
+  </form>
+</div>
+
+<div class="auth__switch">
+  @Msg.Get("ui_no_account")<a href="/register">@Msg.Get("ui_register")</a>
+</div>

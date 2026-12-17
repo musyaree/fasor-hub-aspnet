@@ -1,0 +1,23 @@
+@model int
+@{
+    Layout = null;
+    string key = Model switch { 403 => "ui_error_403", 404 => "ui_error_404", _ => "ui_error_other" };
+    ViewData["Title"] = Msg.Get("ui_error_title");
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <partial name="_Head" />
+</head>
+<body>
+  <main class="content error-page">
+    <section class="card">
+      <div class="empty-state">
+        <span class="material-symbols-outlined empty-state__icon" aria-hidden="true">@(Model == 403 ? "block" : Model == 404 ? "search" : "error")</span>
+        <p class="empty-state__message"><strong>@Model</strong> &middot; @Msg.Get(key)</p>
+        <a class="btn btn--primary" href="/">@Msg.Get("ui_back_home")</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

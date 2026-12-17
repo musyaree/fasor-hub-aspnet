@@ -1,0 +1,19 @@
+# Build output
+bin/
+obj/
+publish/
+
+# Editors
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# Local settings and secrets
+.env
+appsettings.Local.json
+
+# OS
+.DS_Store
+Thumbs.db

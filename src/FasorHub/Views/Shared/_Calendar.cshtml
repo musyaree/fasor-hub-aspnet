@@ -1,0 +1,80 @@
+@model CalendarModel
+@{
+    var grid = Model.Grid;
+    string Link(string month, DateOnly? date = null) =>
+        $"{Model.BaseUrl}?facility={Model.FacilityId}&month={month}" + (date is { } d ? $"&date={d:yyyy-MM-dd}" : "");
+    string[] days = ["ui_day_mon", "ui_day_tue", "ui_day_wed", "ui_day_thu", "ui_day_fri", "ui_day_sat", "ui_day_sun"];
+    string[] legend = ["available", "partial", "full", "closed", "past"];
+}
+<div class="calendar">
+  <div class="calendar__header">
+    <span class="calendar__title">@grid.Title</span>
+    <div class="calendar__nav">
+      @if (grid.HasPrevious)
+      {
+        <a href="@Link(grid.PrevParam)" class="calendar__nav-btn" aria-label="@Msg.Get("ui_prev_month")">
+          <span class="material-symbols-outlined">chevron_left</span>
+        </a>
+      }
+      else
+      {
+        <span class="calendar__nav-btn calendar__nav-btn--disabled" aria-disabled="true">
+          <span class="material-symbols-outlined">chevron_left</span>
+        </span>
+      }
+      @if (grid.HasNext)
+      {
+        <a href="@Link(grid.NextParam)" class="calendar__nav-btn" aria-label="@Msg.Get("ui_next_month")">
+          <span class="material-symbols-outlined">chevron_right</span>
+        </a>
+      }
+    </div>
+  </div>
+
+  <div class="calendar__grid">
+    @foreach (var day in days)
+    {
+      <div class="calendar__day-header">@Msg.Get(day)</div>
+    }
+
+    @foreach (var cell in grid.Cells)
+    {
+      if (cell.IsPadding)
+      {
+        <div class="calendar__cell calendar__cell--padding"></div>
+      }
+      else if (cell.IsSelectable)
+      {
+        bool selected = Model.SelectedDate == cell.Date;
+        <a href="@Link(grid.Param, cell.Date)"
+           class="calendar__cell calendar__cell--@cell.Css@(selected ? " calendar__cell--selected" : "")@(cell.Today ? " calendar__cell--today" : "")"
+           aria-pressed="@(selected ? "true" : null)">
+          <span class="calendar__date">@cell.Day</span>
+          @if (!string.IsNullOrEmpty(cell.Status!.Value.Icon()))
+          {
+            <span class="calendar__status">
+              <span class="material-symbols-outlined calendar__status-icon">@cell.Status.Value.Icon()</span>
+              <span class="calendar__status-label">@cell.Status.Value.Label()</span>
+            </span>
+          }
+        </a>
+      }
+      else
+      {
+        <div class="calendar__cell calendar__cell--@cell.Css@(cell.Today ? " calendar__cell--today" : "")">
+          <span class="calendar__date">@cell.Day</span>
+        </div>
+      }
+    }
+  </div>
+
+  <div class="calendar__legend">
+    @foreach (var item in legend)
+    {
+      <div class="calendar__legend-item">
+        <span class="calendar__legend-color calendar__legend-color--@item"></span>
+        <span>@Msg.Get("ui_legend_" + item)</span>
+      </div>
+    }
+  </div>
+</div>

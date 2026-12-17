@@ -1,0 +1,24 @@
+@using FasorHub.Controllers
+@{
+    var toasts = new (string Key, string Css, string Icon)[]
+    {
+        (AppController.FlashSuccessKey, "toast--success", "check_circle"),
+        (AppController.FlashErrorKey, "toast--error", "cancel"),
+        (AppController.FlashWarningKey, "toast--warning", "warning"),
+    };
+}
+<div class="toast-container" role="status" aria-live="polite">
+  @foreach (var toast in toasts)
+  {
+    if (TempData[toast.Key] is string message && message.Length > 0)
+    {
+      <div class="toast @toast.Css">
+        <span class="material-symbols-outlined toast__icon">@toast.Icon</span>
+        <span class="toast__message">@message</span>
+        <button type="button" class="toast__close" aria-label="@Msg.Get("ui_close")">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+    }
+  }
+</div>

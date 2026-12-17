@@ -1,0 +1,8 @@
+@{
+    ViewData["Title"] = Msg.Get("ui_nav_history");
+    ViewData["CurrentPage"] = "history";
+}
+@* Issue #7: port of the JSP page goes here *@
+<section class="card">
+  <partial name="_Empty" model='new EmptyState(Msg.Get("p01"), "info")' />
+</section>

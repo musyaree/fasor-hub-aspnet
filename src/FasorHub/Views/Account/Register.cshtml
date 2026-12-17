@@ -1,0 +1,13 @@
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = Msg.Get("ui_register");
+    ViewData["Heading"] = Msg.Get("ui_create_account");
+}
+@* Issue #2: port register.jsp here (form posting to /register, fields refilled on error) *@
+<div class="auth__card">
+  <partial name="_Empty" model='new EmptyState(Msg.Get("p01"), "info")' />
+</div>
+
+<div class="auth__switch">
+  @Msg.Get("ui_have_account")<a href="/login">@Msg.Get("ui_login")</a>
+</div>

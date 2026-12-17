@@ -1,0 +1,9 @@
+@{
+    ViewData["Title"] = Msg.Get("ui_nav_booking_status");
+    ViewData["Subtitle"] = Msg.Get("ui_status_subtitle");
+    ViewData["CurrentPage"] = "booking-status";
+}
+@* Issue #5: port of the JSP page goes here *@
+<section class="card">
+  <partial name="_Empty" model='new EmptyState(Msg.Get("p01"), "info")' />
+</section>

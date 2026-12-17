@@ -1,0 +1,9 @@
+@{
+    ViewData["Title"] = Msg.Get("ui_nav_verification");
+    ViewData["Subtitle"] = Msg.Get("ui_verification_subtitle");
+    ViewData["CurrentPage"] = "verification";
+}
+@* Issue #10: port of the JSP page goes here *@
+<section class="card">
+  <partial name="_Empty" model='new EmptyState(Msg.Get("p01"), "info")' />
+</section>

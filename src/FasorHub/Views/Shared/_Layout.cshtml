@@ -1,0 +1,132 @@
+@{
+    bool manager = User.IsManager();
+    string current = ViewData["CurrentPage"] as string ?? "";
+    string? subtitle = ViewData["Subtitle"] as string;
+
+    // href, page key, icon, catalog key, ViewData key of the badge count
+    var links = manager
+        ? new (string Href, string Page, string Icon, string Label, string? Badge)[]
+        {
+            ("/manage-schedule", "manage-schedule", "calendar_month", "ui_nav_manage_schedule", null),
+            ("/manage-facilities", "manage-facilities", "sports_soccer", "ui_nav_facilities", null),
+            ("/verification", "verification", "fact_check", "ui_nav_verification", ManagerNavCounts.Verification),
+            ("/cancellation-requests", "cancellation-requests", "event_busy", "ui_nav_cancellation_requests", ManagerNavCounts.Cancellations),
+            ("/reports", "reports", "bar_chart", "ui_nav_reports", null),
+            ("/history", "history", "history", "ui_nav_history", null),
+        }
+        : new (string Href, string Page, string Icon, string Label, string? Badge)[]
+        {
+            ("/schedule", "schedule", "calendar_month", "ui_nav_schedule", null),
+            ("/booking-status", "booking-status", "pending_actions", "ui_nav_booking_status", null),
+            ("/cancellations", "cancellations", "event_busy", "ui_nav_cancellations", null),
+            ("/history", "history", "history", "ui_nav_history", null),
+        };
+
+    int CountOf(string? key) => key is not null && ViewData[key] is int n ? n : 0;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <partial name="_Head" />
+</head>
+<body>
+<div class="layout @(manager ? "layout--manager" : "layout--borrower")">
+  <header class="topbar @(manager ? "topbar--manager" : "")">
+    <div class="topbar__brand">
+      <span class="topbar__title">@Msg.Get("ui_app_name")</span>
+      <span class="topbar__subtitle">@(manager ? Msg.Get("ui_role_manager") : Msg.Get("ui_app_tagline"))</span>
+    </div>
+    <button type="button" class="topbar__menu-toggle" aria-expanded="false" aria-controls="mobile-nav">
+      <span class="material-symbols-outlined">menu</span>
+      <span class="sr-only">@Msg.Get("ui_menu")</span>
+    </button>
+    @if (!manager)
+    {
+      <nav class="topbar__nav">
+        @foreach (var link in links)
+        {
+          <a href="@link.Href" class="topbar__link" aria-current="@(link.Page == current ? "page" : null)">@Msg.Get(link.Label)</a>
+        }
+      </nav>
+      <div class="topbar__user">
+        <span class="topbar__username">@User.DisplayName()</span>
+        <form action="/logout" method="post">
+          @Html.AntiForgeryToken()
+          <button type="submit" class="btn btn--signout">@Msg.Get("ui_sign_out")</button>
+        </form>
+      </div>
+    }
+  </header>
+
+  <nav id="mobile-nav" class="mobile-nav @(manager ? "mobile-nav--manager" : "")">
+    @foreach (var link in links)
+    {
+      <a href="@link.Href" class="mobile-nav__link" aria-current="@(link.Page == current ? "page" : null)">
+        <span class="material-symbols-outlined">@link.Icon</span>
+        @Msg.Get(link.Label)
+        @if (CountOf(link.Badge) > 0)
+        {
+          <span class="mobile-nav__badge">@CountOf(link.Badge)</span>
+        }
+      </a>
+    }
+    <div class="mobile-nav__divider"></div>
+    <div class="mobile-nav__user">
+      <span class="mobile-nav__username">@User.DisplayName()</span>
+      <form action="/logout" method="post" style="display:inline;">
+        @Html.AntiForgeryToken()
+        <button type="submit" class="btn btn--signout">@Msg.Get("ui_sign_out")</button>
+      </form>
+    </div>
+  </nav>
+
+  @if (manager)
+  {
+    <aside class="layout__sidebar">
+      <div class="sidebar">
+        <div class="sidebar__brand">
+          <h1 class="sidebar__title">@Msg.Get("ui_app_name")</h1>
+          <span class="sidebar__role">@Msg.Get("ui_role_manager")</span>
+        </div>
+        <nav class="sidebar__nav">
+          @foreach (var link in links)
+          {
+            <a href="@link.Href" class="sidebar__link" aria-current="@(link.Page == current ? "page" : null)">
+              <span class="material-symbols-outlined sidebar__icon">@link.Icon</span>
+              @Msg.Get(link.Label)
+              @if (CountOf(link.Badge) > 0)
+              {
+                <span class="sidebar__badge">@CountOf(link.Badge)</span>
+              }
+            </a>
+          }
+        </nav>
+        <div class="sidebar__user">
+          <span class="sidebar__username">@User.DisplayName()</span>
+          <form action="/logout" method="post">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn--on-ink btn--signout">@Msg.Get("ui_sign_out")</button>
+          </form>
+        </div>
+      </div>
+    </aside>
+  }
+
+  <main class="layout__main">
+    <div class="band">
+      <h1 class="band__title">@ViewData["Title"]</h1>
+      @if (!string.IsNullOrEmpty(subtitle))
+      {
+        <p class="band__subtitle">@subtitle</p>
+      }
+    </div>
+    <partial name="_Toasts" />
+    <div class="content">
+      @RenderBody()
+    </div>
+  </main>
+</div>
+<script src="~/js/app.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
