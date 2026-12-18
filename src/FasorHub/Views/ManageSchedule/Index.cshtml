@@ -1,8 +1,137 @@
+@model ManageSchedulePage
 @{
     ViewData["Title"] = Msg.Get("ui_nav_manage_schedule");
     ViewData["CurrentPage"] = "manage-schedule";
+    const string baseUrl = "/manage-schedule";
 }
-@* Issue #11: port of the JSP page goes here *@
-<section class="card">
-  <partial name="_Empty" model='new EmptyState(Msg.Get("p01"), "info")' />
-</section>
+@if (Model.NoFacilities)
+{
+  <section class="card">
+    <partial name="_Empty" model='new EmptyState(Msg.Get("p01"), "sports_soccer")' />
+  </section>
+}
+else
+{
+  var facility = Model.SelectedFacility!;
+  var grid = Model.Grid!;
+  <form method="post" action="@baseUrl/save" data-manage-schedule-form data-stage-url="@baseUrl/stage">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="facility" value="@facility.Id">
+    <input type="hidden" name="month" value="@grid.Param">
+    @if (Model.SelectedDate is { } selectedDate)
+    {
+      <input type="hidden" name="date" value="@selectedDate.ToString("yyyy-MM-dd")">
+    }
+
+    <div class="schedule-layout">
+      <section class="card schedule__step">
+        <h2 class="card__title">@Msg.Get("ui_step1")</h2>
+
+        <div class="form-group">
+          <label for="facility-select" class="form-label">@Msg.Get("ui_facility")</label>
+          <select id="facility-select" class="form-input form-select"
+                  onchange="window.location.href='@baseUrl?facility='+this.value+'&amp;month=@grid.Param'">
+            @foreach (var option in Model.Facilities)
+            {
+              <option value="@option.Id" selected="@(option.Id == facility.Id)">@option.Name</option>
+            }
+          </select>
+          <span class="form-hint">@Msg.Get("ui_facility_type"): @facility.Type.Name</span>
+        </div>
+
+        @* The shared calendar keeps date navigation the same as the borrower's schedule *@
+        <partial name="_Calendar" model="new CalendarModel(grid, facility.Id, Model.SelectedDate, baseUrl)" />
+
+        @if (Model.NoSelectableDates)
+        {
+          <p class="notice notice--info">
+            <span class="material-symbols-outlined" aria-hidden="true">info</span>
+            @Msg.Get("p01")
+          </p>
+        }
+      </section>
+
+      <section class="card schedule__step">
+        <h2 class="card__title">@Msg.Get("ui_sessions")</h2>
+
+        @if (Model.SelectedDate is null)
+        {
+          <p class="text-muted">@Msg.Get("p25")</p>
+        }
+        else if (Model.Slots.Count == 0)
+        {
+          <p class="text-muted">@Msg.Get("p01")</p>
+        }
+        else
+        {
+          <div class="slot-list">
+            @foreach (var slot in Model.Slots)
+            {
+              // A staged change shows instead of the stored status
+              var effective = Model.EffectiveStatus(slot);
+              bool locked = slot.Status.Css() == "rejected";
+              <label class="slot-item slot-item--@effective.Css()@(locked ? " slot-item--disabled" : "")"
+                     data-manage-slot
+                     data-slot-id="@slot.Id"
+                     data-original-status="@slot.Status.Code()"
+                     data-effective-status="@effective.Code()">
+                @if (!locked)
+                {
+                  <input type="checkbox" class="slot-item__checkbox" data-manage-slot-checkbox checked="@(effective == SlotStatus.Available)">
+                }
+                else
+                {
+                  @* Occupied sessions cannot be edited *@
+                  <input type="checkbox" class="slot-item__checkbox" disabled>
+                }
+                <span class="slot-item__time">@slot.Range</span>
+                <partial name="_Badge" model="Badge.Of(effective)" />
+              </label>
+            }
+          </div>
+        }
+
+        <div class="schedule__actions">
+          <button type="submit" class="btn btn--primary" disabled="@(Model.Changes.Count == 0)">@Msg.Get("ui_save")</button>
+        </div>
+      </section>
+    </div>
+  </form>
+
+  <script>
+    (function () {
+      var form = document.querySelector('[data-manage-schedule-form]');
+      if (!form) {
+        return;
+      }
+      var csrfToken = form.querySelector('[name="_csrf"]').value;
+
+      form.querySelectorAll('[data-manage-slot-checkbox]').forEach(function (checkbox) {
+        checkbox.addEventListener('change', function () {
+          var label = checkbox.closest('[data-manage-slot]');
+          var data = new URLSearchParams();
+          data.append('_csrf', csrfToken);
+          data.append('facility', form.querySelector('[name="facility"]').value);
+          data.append('slotId', label.getAttribute('data-slot-id'));
+          data.append('originalStatus', label.getAttribute('data-original-status'));
+          data.append('targetStatus', checkbox.checked ? '1' : '3');
+
+          // Stage the change in the session so it survives calendar navigation
+          fetch(form.getAttribute('data-stage-url'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+            body: data.toString()
+          }).then(function (response) {
+            if (!response.ok) {
+              throw new Error('Could not stage schedule change.');
+            }
+            window.location.reload();
+          }).catch(function () {
+            window.alert('The schedule change could not be saved. The page will be refreshed.');
+            window.location.reload();
+          });
+        });
+      });
+    })();
+  </script>
+}
