@@ -1,9 +1,103 @@
+@using FasorHub.Models
+@using FasorHub.ViewModels
 @{
     ViewData["Title"] = Msg.Get("ui_nav_schedule");
     ViewData["Subtitle"] = Msg.Get("ui_schedule_subtitle");
     ViewData["CurrentPage"] = "schedule";
+
+    bool noFacilities = ViewData["NoFacilities"] as bool? ?? false;
+    var facilities = ViewData["Facilities"] as List<Facility>;
+    var selectedFacility = ViewData["SelectedFacility"] as Facility;
+    var grid = ViewData["Grid"] as MonthGrid;
+    bool noSelectableDates = ViewData["NoSelectableDates"] as bool? ?? false;
+    var selectedDate = ViewData["SelectedDate"] as DateOnly?;
+    var slots = ViewData["Slots"] as List<TimeSlot>;
+    var today = ViewData["Today"] as DateOnly? ?? DateOnly.FromDateTime(DateTime.Today);
 }
-@* Issue #3 and #4: port of the JSP page goes here *@
-<section class="card">
-  <partial name="_Empty" model='new EmptyState(Msg.Get("p01"), "info")' />
-</section>
+
+@if (noFacilities)
+{
+    <section class="card">
+        <partial name="_Empty" model='new EmptyState(Msg.Get("p01"), "sports_soccer")' />
+    </section>
+}
+else
+{
+    <div class="schedule">
+        @* Step 1: Select Schedule *@
+        <section class="card schedule__step">
+            <h2 class="schedule__heading">@Msg.Get("ui_step1")</h2>
+
+            <div class="schedule__section">
+                @* Facility selector *@
+                <div class="form-group">
+                    <label for="facility-select" class="form-label">@Msg.Get("ui_facility")</label>
+                    <select id="facility-select" class="form-input form-select"
+                            onchange="window.location.href='/schedule?facility='+this.value+'&month=@grid!.Param'">
+                        @foreach (var f in facilities!)
+                        {
+                            if (f.Id == selectedFacility!.Id)
+                            {
+                                <option value="@f.Id" selected>@f.Name</option>
+                            }
+                            else
+                            {
+                                <option value="@f.Id">@f.Name</option>
+                            }
+                        }
+                    </select>
+                    <span class="form-hint">@Msg.Get("ui_facility_type"): @selectedFacility!.Type.Name</span>
+                </div>
+
+                @* Calendar *@
+                <partial name="_Calendar" model='new CalendarModel(grid!, selectedFacility!.Id, selectedDate, "/schedule")' />
+
+                @if (noSelectableDates)
+                {
+                    <p class="notice notice--info">@Msg.Get("p01")</p>
+                }
+            </div>
+        </section>
+
+        @* Step 2: Sessions list (issue #3) and booking form (issue #4) *@
+        <section class="card schedule__step">
+            <h2 class="schedule__heading">@Msg.Get("ui_step2")</h2>
+
+            <div class="schedule__section">
+                <h3 class="schedule__subheading">@Msg.Get("ui_sessions_title")</h3>
+
+                @if (selectedDate is null)
+                {
+                    <p class="text-muted">@Msg.Get("p25")</p>
+                }
+                else if (slots is null || slots.Count == 0)
+                {
+                    <p class="text-muted">@Msg.Get("p01")</p>
+                }
+                else
+                {
+                    <div class="slot-list" data-slot-list>
+                        @foreach (var slot in slots)
+                        {
+                            bool available = slot.IsAvailable(today);
+                            <label class="slot-item @(available ? "" : "slot-item--disabled")">
+                                @if (available)
+                                {
+                                    <input type="checkbox" name="slots" value="@slot.Id" class="slot-item__check">
+                                }
+                                else
+                                {
+                                    <input type="checkbox" name="slots" value="@slot.Id" class="slot-item__check" disabled>
+                                }
+                                <span class="slot-item__time">@slot.Range</span>
+                                <partial name="_Badge" model="Badge.Of(slot.Status)" />
+                            </label>
+                        }
+                    </div>
+                }
+            </div>
+
+            @* Issue #4: Booking form will go here *@
+        </section>
+    </div>
+}
