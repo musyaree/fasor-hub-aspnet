@@ -1,9 +1,295 @@
+@model FacilitiesPage
 @{
     ViewData["Title"] = Msg.Get("ui_nav_facilities");
     ViewData["Subtitle"] = Msg.Get("ui_facilities_subtitle");
     ViewData["CurrentPage"] = "manage-facilities";
+    const string baseUrl = "/manage-facilities";
 }
-@* Issue #9: port of the JSP page goes here *@
 <section class="card">
-  <partial name="_Empty" model='new EmptyState(Msg.Get("p01"), "info")' />
+  <div class="card__header">
+    <h2 class="card__title">@Msg.Get("ui_facility_list")</h2>
+    <div class="card__tools">
+      <a class="btn btn--secondary" href="@baseUrl?types">@Msg.Get("ui_manage_types")</a>
+      <a class="btn btn--primary" href="@baseUrl?add">@Msg.Get("ui_add_facility")</a>
+    </div>
+  </div>
+
+  @if (Model.Facilities.Count == 0)
+  {
+    <partial name="_Empty" model='new EmptyState(Msg.Get("ui_no_facilities"), "sports_soccer")' />
+  }
+  else
+  {
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>@Msg.Get("ui_facility_name")</th>
+            <th>@Msg.Get("ui_facility_type")</th>
+            <th>@Msg.Get("ui_facility_description")</th>
+            <th><span class="sr-only">@Msg.Get("ui_actions")</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach (var row in Model.Facilities)
+          {
+            var f = row.Facility;
+            <tr id="facility-@f.Id">
+              <td>
+                <span class="table__strong">@f.Name</span>
+                <span class="row-meta">@Msg.Get("ui_meta_sessions"): @row.Sessions, @Msg.Get("ui_meta_bookings"): @row.Bookings</span>
+              </td>
+              <td>@f.Type.Name</td>
+              <td class="table__truncate">@f.Description</td>
+              <td class="text-right">
+                <div class="row-actions">
+                  <a class="btn btn--secondary" href="@baseUrl?edit=@f.Id" aria-label="@Msg.Get("ui_edit") @f.Name">@Msg.Get("ui_edit")</a>
+                  @if (row.Deletable)
+                  {
+                    <a class="btn btn--danger" href="@baseUrl?delete=@f.Id" aria-label="@Msg.Get("ui_delete") @f.Name">@Msg.Get("ui_delete")</a>
+                  }
+                  else
+                  {
+                    <button type="button" class="btn btn--danger" disabled aria-label="@Msg.Get("ui_delete") @f.Name">@Msg.Get("ui_delete")</button>
+                  }
+                </div>
+                @if (!row.Deletable)
+                {
+                  <span class="row-meta">@Msg.Get("ui_has_bookings")</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card-list">
+      @foreach (var row in Model.Facilities)
+      {
+        var f = row.Facility;
+        <div class="card-list__item">
+          <div class="card-list__header">
+            <span class="card-list__title">@f.Name</span>
+            <span class="card-list__meta">@f.Type.Name</span>
+          </div>
+          @if (!string.IsNullOrEmpty(f.Description))
+          {
+            <div class="card-list__meta">@f.Description</div>
+          }
+          <div class="card-list__meta">@Msg.Get("ui_meta_sessions"): @row.Sessions, @Msg.Get("ui_meta_bookings"): @row.Bookings</div>
+          <div class="card-list__actions">
+            <a class="btn btn--secondary" href="@baseUrl?edit=@f.Id" aria-label="@Msg.Get("ui_edit") @f.Name">@Msg.Get("ui_edit")</a>
+            @if (row.Deletable)
+            {
+              <a class="btn btn--danger" href="@baseUrl?delete=@f.Id" aria-label="@Msg.Get("ui_delete") @f.Name">@Msg.Get("ui_delete")</a>
+            }
+            else
+            {
+              <button type="button" class="btn btn--danger" disabled aria-label="@Msg.Get("ui_delete") @f.Name">@Msg.Get("ui_delete")</button>
+            }
+          </div>
+          @if (!row.Deletable)
+          {
+            <div class="card-list__meta">@Msg.Get("ui_has_bookings")</div>
+          }
+        </div>
+      }
+    </div>
+  }
 </section>
+
+@if (Model.Dialog == FacilityDialog.Form)
+{
+  <div id="facility-dialog" class="dialog-backdrop is-open" aria-hidden="false">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="form-title">
+      <form method="post" action="@baseUrl/save">
+        @Html.AntiForgeryToken()
+        @if (Model.FormId is not null)
+        {
+          <input type="hidden" name="id" value="@Model.FormId">
+        }
+
+        <div class="dialog__header">
+          <h2 id="form-title" class="dialog__title">@Msg.Get(Model.FormId is null ? "ui_add_facility" : "ui_edit_facility")</h2>
+          <a class="dialog__close" href="@baseUrl" aria-label="@Msg.Get("ui_close")">
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+          </a>
+        </div>
+
+        <div class="dialog__body">
+          <div class="form-group">
+            <label class="form-label" for="name">@Msg.Get("ui_facility_name") <span class="form-hint">@Msg.Get("ui_helper_name")</span></label>
+            <input type="text" id="name" name="name" class="form-input" maxlength="50" required autofocus
+                   value="@Model.FormName"
+                   aria-invalid="@(Model.ErrorKey == "p38" ? "true" : null)" aria-describedby="@(Model.ErrorKey == "p38" ? "name-error" : null)">
+            @if (Model.ErrorKey == "p38")
+            {
+              <p id="name-error" class="field-error" role="alert">@Msg.Get("p38")</p>
+            }
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="type">@Msg.Get("ui_facility_type")</label>
+            <select id="type" name="type" class="form-input" required disabled="@(Model.Types.Count == 0)"
+                    aria-invalid="@(Model.ErrorKey == "p39" ? "true" : null)" aria-describedby="@(Model.ErrorKey == "p39" ? "type-error" : null)">
+              <option value="">@Msg.Get("ui_select_type")</option>
+              @foreach (var row in Model.Types)
+              {
+                <option value="@row.Type.Id" selected="@(Model.FormType == row.Type.Id)">@row.Type.Name</option>
+              }
+            </select>
+            @if (Model.Types.Count == 0)
+            {
+              <p class="form-hint">@Msg.Get("ui_no_types")</p>
+            }
+            @if (Model.ErrorKey == "p39")
+            {
+              <p id="type-error" class="field-error" role="alert">@Msg.Get("p39")</p>
+            }
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="description">@Msg.Get("ui_facility_description") <span class="form-hint">@Msg.Get("ui_helper_description")</span></label>
+            <textarea id="description" name="description" class="form-input" rows="3" maxlength="200"
+                      aria-invalid="@(Model.ErrorKey == "p40" ? "true" : null)" aria-describedby="@(Model.ErrorKey == "p40" ? "description-error" : null)">@Model.FormDescription</textarea>
+            @if (Model.ErrorKey == "p40")
+            {
+              <p id="description-error" class="field-error" role="alert">@Msg.Get("p40")</p>
+            }
+          </div>
+
+          @if (Model.FormId is null)
+          {
+            <p class="form-hint">@Msg.Get("ui_helper_new")</p>
+          }
+        </div>
+
+        <div class="dialog__footer">
+          <a class="btn btn--secondary" href="@baseUrl">@Msg.Get("ui_cancel")</a>
+          <button type="submit" class="btn btn--primary" disabled="@(Model.Types.Count == 0)">@Msg.Get("ui_save")</button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (Model.Dialog == FacilityDialog.Delete && Model.ToDelete is not null)
+{
+  <div id="delete-dialog" class="dialog-backdrop is-open" aria-hidden="false">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="delete-title">
+      <form method="post" action="@baseUrl/delete">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="id" value="@Model.ToDelete.Facility.Id">
+
+        <div class="dialog__header">
+          <h2 id="delete-title" class="dialog__title">@Msg.Get("ui_delete_facility")</h2>
+          <a class="dialog__close" href="@baseUrl" aria-label="@Msg.Get("ui_close")">
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+          </a>
+        </div>
+
+        <div class="dialog__body">
+          <p><strong>@Model.ToDelete.Facility.Name</strong></p>
+          <p>@Msg.Get("ui_delete_question")</p>
+        </div>
+
+        <div class="dialog__footer">
+          <a class="btn btn--secondary" href="@baseUrl" autofocus>@Msg.Get("ui_cancel")</a>
+          <button type="submit" class="btn btn--danger">@Msg.Get("ui_delete")</button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (Model.Dialog == FacilityDialog.Types)
+{
+  <div id="types-dialog" class="dialog-backdrop is-open" aria-hidden="false">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="types-title">
+      <div class="dialog__header">
+        <h2 id="types-title" class="dialog__title">@Msg.Get("ui_manage_types")</h2>
+        <a class="dialog__close" href="@baseUrl" aria-label="@Msg.Get("ui_close")">
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </a>
+      </div>
+
+      <div class="dialog__body">
+        @if (Model.Types.Count == 0)
+        {
+          <p class="form-hint">@Msg.Get("ui_no_types")</p>
+        }
+        else
+        {
+          <ul class="type-list">
+            @foreach (var row in Model.Types)
+            {
+              <li class="type-list__item">
+                <div class="type-list__text">
+                  <span class="type-list__name">@row.Type.Name</span>
+                  <span class="row-meta">
+                    @if (row.Used)
+                    {
+                      @:@Msg.Get("ui_used_by") @row.Facilities
+                    }
+                    else
+                    {
+                      @Msg.Get("ui_not_used")
+                    }
+                  </span>
+                </div>
+                <div class="row-actions">
+                  <a class="btn btn--secondary" href="@baseUrl?editType=@row.Type.Id" aria-label="@Msg.Get("ui_rename") @row.Type.Name">@Msg.Get("ui_rename")</a>
+                  @if (row.Used)
+                  {
+                    <button type="button" class="btn btn--danger" disabled aria-label="@Msg.Get("ui_remove") @row.Type.Name">@Msg.Get("ui_remove")</button>
+                  }
+                  else
+                  {
+                    <form method="post" action="@baseUrl/types/delete">
+                      @Html.AntiForgeryToken()
+                      <input type="hidden" name="id" value="@row.Type.Id">
+                      <button type="submit" class="btn btn--danger" aria-label="@Msg.Get("ui_remove") @row.Type.Name">@Msg.Get("ui_remove")</button>
+                    </form>
+                  }
+                </div>
+              </li>
+            }
+          </ul>
+        }
+
+        <form method="post" action="@baseUrl/types/save" class="type-form">
+          @Html.AntiForgeryToken()
+          @if (Model.TypeId is not null)
+          {
+            <input type="hidden" name="id" value="@Model.TypeId">
+          }
+
+          <div class="form-group">
+            <label class="form-label" for="type-name">@Msg.Get("ui_type_name") <span class="form-hint">@Msg.Get("ui_helper_type_name")</span></label>
+            <input type="text" id="type-name" name="name" class="form-input" maxlength="30" required
+                   autofocus="@(Model.TypeId is null)"
+                   value="@Model.TypeName"
+                   aria-invalid="@(Model.TypeErrorKey is null ? null : "true")" aria-describedby="@(Model.TypeErrorKey is null ? null : "type-name-error")">
+            @if (Model.TypeErrorKey is not null)
+            {
+              <p id="type-name-error" class="field-error" role="alert">@Msg.Get(Model.TypeErrorKey)</p>
+            }
+          </div>
+
+          <div class="actions">
+            @if (Model.TypeId is not null)
+            {
+              <a class="btn btn--secondary" href="@baseUrl?types">@Msg.Get("ui_cancel")</a>
+            }
+            <button type="submit" class="btn btn--primary">@Msg.Get(Model.TypeId is null ? "ui_add_type" : "ui_save")</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="dialog__footer">
+        <a class="btn btn--secondary" href="@baseUrl">@Msg.Get("ui_close")</a>
+      </div>
+    </div>
+  </div>
+}
