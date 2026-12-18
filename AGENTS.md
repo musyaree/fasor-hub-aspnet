@@ -37,3 +37,4 @@ Two people work at the same time, on two lanes. Each issue lists the files it ma
 
 - `docker compose up --build` runs MySQL and the app with demo data at http://localhost:8080.
 - With the .NET 10 SDK: `docker compose up -d db`, then `SEED_ON_START=true dotnet run --project src/FasorHub`.
+- Tests: `docker compose up -d db`, then `dotnet test src/FasorHub.Tests` (they use their own database, `fasor_hub_test`). A change to a service comes with a test.

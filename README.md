@@ -31,6 +31,17 @@ SEED_ON_START=true dotnet run --project src/FasorHub
 
 The app listens on the URL printed at startup. By default it connects to `127.0.0.1:3308`, database `fasor_hub`, user `fasor`, password `fasor`, which is what the compose database uses.
 
+### Tests
+
+The xUnit tests in `src/FasorHub.Tests` run against a real MySQL database named `fasor_hub_test`, which they create and empty by themselves. Start the compose database, then run:
+
+```bash
+docker compose up -d db
+dotnet test src/FasorHub.Tests
+```
+
+By default they connect as `root` (password `fasor`) to `127.0.0.1:3308`; set `TEST_DB_CONNECTION` to use another server. They cover the services (including concurrent approvals, registrations, and deletes), the database constraints, the hourly job, and the pages through the whole app in memory.
+
 ### Demo accounts
 
 All demo accounts use the password `password`.
@@ -86,6 +97,7 @@ src/FasorHub/
   Views/            Razor views; Shared/ holds the layouts and partials
   Resources/        schema.sql and messages_en.properties
   wwwroot/          CSS, JavaScript, and self-hosted fonts
+src/FasorHub.Tests/ xUnit tests
 Dockerfile          Builds and runs the app
 compose.yaml        MySQL plus the app for local development
 ```
