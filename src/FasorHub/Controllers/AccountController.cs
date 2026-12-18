@@ -45,7 +45,32 @@ public class AccountController(AuthService auth) : AppController
     [HttpGet("/logout")]
     public IActionResult LogoutPage() => Redirect("/login");
 
-    // Issue #2: POST /register that calls AuthService.RegisterAsync, flashes P24, and goes to /login
     [HttpGet("/register")]
     public IActionResult Register() => User.Identity?.IsAuthenticated == true ? RedirectHome() : View();
+
+    [HttpPost("/register")]
+    public async Task<IActionResult> Register(string? name, string? email, string? password, string? identity, string? phone)
+    {
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            return RedirectHome();
+        }
+        try
+        {
+            await auth.RegisterAsync(name, email, password, identity, phone);
+            FlashSuccess("p24");
+            return Redirect("/login");
+        }
+        catch (ValidationException e)
+        {
+            ViewData["Error"] = e.Message;
+            ViewData["ErrorKey"] = e.Message; // For aria-invalid on email field when p22
+            ViewData["Name"] = name?.Trim();
+            ViewData["Email"] = email?.Trim();
+            ViewData["Identity"] = identity?.Trim();
+            ViewData["Phone"] = phone?.Trim();
+            // Password is not echoed back
+            return View();
+        }
+    }
 }
