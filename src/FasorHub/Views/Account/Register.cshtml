@@ -1,11 +1,61 @@
+@using FasorHub.Controllers
 @{
     Layout = "_AuthLayout";
     ViewData["Title"] = Msg.Get("ui_register");
     ViewData["Heading"] = Msg.Get("ui_create_account");
+    string? error = ViewData["Error"] as string;
+    string? errorKey = ViewData["ErrorKey"] as string;
+    bool isEmailError = errorKey == "p22";
 }
-@* Issue #2: port register.jsp here (form posting to /register, fields refilled on error) *@
 <div class="auth__card">
-  <partial name="_Empty" model='new EmptyState(Msg.Get("p01"), "info")' />
+  <form method="post" action="/register">
+    @Html.AntiForgeryToken()
+
+    <div class="form-group">
+      <label class="form-label" for="name">@Msg.Get("ui_full_name")</label>
+      <input type="text" id="name" name="name" class="form-input" autocomplete="name"
+             value="@ViewData["Name"]" required autofocus>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="email">@Msg.Get("ui_email")</label>
+      <input type="email" id="email" name="email" class="form-input" autocomplete="username"
+             placeholder="@Msg.Get("ui_email_placeholder")" value="@ViewData["Email"]" required
+             aria-invalid="@(isEmailError ? "true" : null)" aria-describedby="@(isEmailError ? "form-error" : null)">
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="password">@Msg.Get("ui_password")</label>
+      <div class="auth__password">
+        <input type="password" id="password" name="password" class="form-input" autocomplete="new-password" required>
+        <button type="button" class="auth__reveal" data-toggle-password="password"
+                data-label-show="@Msg.Get("ui_show_password")" data-label-hide="@Msg.Get("ui_hide_password")"
+                aria-label="@Msg.Get("ui_show_password")">
+          <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="identity">@Msg.Get("ui_identity")</label>
+      <input type="text" id="identity" name="identity" class="form-input"
+             value="@ViewData["Identity"]" required>
+      <div class="form-hint">@Msg.Get("ui_identity_hint")</div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="phone">@Msg.Get("ui_phone")</label>
+      <input type="tel" id="phone" name="phone" class="form-input" autocomplete="tel"
+             value="@ViewData["Phone"]" required>
+    </div>
+
+    @if (error is not null)
+    {
+      <div id="form-error" class="auth__error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">cancel</span><span>@Msg.Get(error)</span></div>
+    }
+
+    <button type="submit" class="btn btn--primary">@Msg.Get("ui_register")</button>
+  </form>
 </div>
 
 <div class="auth__switch">
