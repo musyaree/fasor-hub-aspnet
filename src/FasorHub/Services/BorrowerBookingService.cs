@@ -1,6 +1,7 @@
 using FasorHub.Data;
 using FasorHub.Models;
 using FasorHub.ViewModels;
+using Microsoft.EntityFrameworkCore;
 
 namespace FasorHub.Services;
 
@@ -76,8 +77,27 @@ public class BorrowerBookingService(AppDbContext db)
     }
 
     // #5: the user's bookings dated today or later, newest first
-    public Task<List<BookingView>> UpcomingForAsync(long userId) =>
-        throw new NotImplementedException("Issue #5");
+    public async Task<List<BookingView>> UpcomingForAsync(long userId)
+    {
+        var today = Clock.Today();
+
+        // Load bookings with user, slots, and facility in one query (no N+1)
+        var bookings = await db.Bookings
+            .AsNoTracking()
+            .Include(b => b.User)
+            .Include(b => b.TimeSlots)
+                .ThenInclude(s => s.Facility)
+            .Where(b => b.UserId == userId)
+            .OrderByDescending(b => b.CreatedAt)
+            .ToListAsync();
+
+        // Filter to bookings whose date is today or later, and convert to views
+        return bookings
+            .Select(b => BookingView.From(b, today))
+            .Where(v => v is not null && v.Date >= today)
+            .Cast<BookingView>()
+            .ToList();
+    }
 
     // #6: pending or approved bookings of the user whose date has not passed
     public Task<List<BookingView>> CancellableForAsync(long userId) =>
