@@ -1,9 +1,155 @@
+@using FasorHub.Models
+@using FasorHub.ViewModels
 @{
     ViewData["Title"] = Msg.Get("ui_nav_reports");
     ViewData["Subtitle"] = Msg.Get("ui_report_subtitle");
     ViewData["CurrentPage"] = "reports";
+
+    var facilities = ViewData["Facilities"] as List<Facility> ?? [];
+    var selectedFacilityId = ViewData["SelectedFacilityId"] as long?;
+    var startDate = ViewData["StartDate"] as string;
+    var endDate = ViewData["EndDate"] as string;
+    var reportMessage = ViewData["ReportMessage"] as string;
+    var report = ViewData["Report"] as Report;
 }
-@* Issue #8: port of the JSP page goes here *@
+
+@* Filter form *@
 <section class="card">
-  <partial name="_Empty" model='new EmptyState(Msg.Get("p01"), "info")' />
+    <h2 class="card__title">@Msg.Get("ui_report_filters")</h2>
+
+    <form method="get" action="/reports" class="report-filters">
+        <input type="hidden" name="run" value="true">
+
+        <div class="form-group">
+            <label for="startDate" class="form-label">@Msg.Get("ui_start_date")</label>
+            <input id="startDate" name="startDate" type="date" class="form-input" value="@startDate">
+        </div>
+
+        <div class="form-group">
+            <label for="endDate" class="form-label">@Msg.Get("ui_end_date")</label>
+            <input id="endDate" name="endDate" type="date" class="form-input" value="@endDate">
+        </div>
+
+        <div class="form-group">
+            <label for="facility" class="form-label">@Msg.Get("ui_facility")</label>
+            <select id="facility" name="facility" class="form-input form-select">
+                <option value="" selected="@(selectedFacilityId is null)">@Msg.Get("ui_all_facilities")</option>
+                @foreach (var f in facilities)
+                {
+                    if (selectedFacilityId == f.Id)
+                    {
+                        <option value="@f.Id" selected>@f.Name</option>
+                    }
+                    else
+                    {
+                        <option value="@f.Id">@f.Name</option>
+                    }
+                }
+            </select>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn--primary">@Msg.Get("ui_show_report")</button>
+        </div>
+    </form>
+
+    @if (!string.IsNullOrEmpty(reportMessage))
+    {
+        <p class="notice notice--warning" role="alert">
+            <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+            @reportMessage
+        </p>
+    }
 </section>
+
+@if (report is not null)
+{
+    @* Status summary *@
+    <section class="card">
+        <h2 class="card__title">@Msg.Get("ui_report_status_summary")</h2>
+
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>@Msg.Get("ui_status")</th>
+                        <th class="text-right">@Msg.Get("ui_report_count")</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in report.StatusCounts)
+                    {
+                        <tr>
+                            <td><partial name="_Badge" model="Badge.Of(item.Status)" /></td>
+                            <td class="text-right table__strong">@item.Count</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    @* Facility usage *@
+    <section class="card">
+        <h2 class="card__title">@Msg.Get("ui_report_usage")</h2>
+
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>@Msg.Get("ui_facility")</th>
+                        <th class="text-right">@Msg.Get("ui_report_approved_bookings")</th>
+                        <th class="text-right">@Msg.Get("ui_report_occupied")</th>
+                        <th class="text-right">@Msg.Get("ui_report_usage_pct")</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in report.FacilityUsage)
+                    {
+                        <tr>
+                            <td class="table__strong">@item.FacilityName</td>
+                            <td class="text-right">@item.BookingCount</td>
+                            <td class="text-right">@item.OccupiedSessions</td>
+                            <td class="text-right">@item.UsagePercent%</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <p class="form-hint">@Msg.Get("ui_report_usage_note")</p>
+    </section>
+
+    @* Booking details *@
+    <section class="card">
+        <h2 class="card__title">@Msg.Get("ui_report_details")</h2>
+
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>@Msg.Get("ui_requester")</th>
+                        <th>@Msg.Get("ui_facility")</th>
+                        <th>@Msg.Get("ui_date")</th>
+                        <th>@Msg.Get("ui_status")</th>
+                        <th class="text-right">@Msg.Get("ui_report_sessions_count")</th>
+                        <th>@Msg.Get("ui_purpose")</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in report.Details)
+                    {
+                        <tr>
+                            <td class="table__strong text-nowrap">@item.RequesterName</td>
+                            <td>@item.FacilityName</td>
+                            <td class="text-nowrap">@item.BookingDate.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)</td>
+                            <td><partial name="_Badge" model="Badge.Of(item.Booking.Status)" /></td>
+                            <td class="text-right">@item.SessionCount</td>
+                            <td>@item.Booking.Purpose</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
