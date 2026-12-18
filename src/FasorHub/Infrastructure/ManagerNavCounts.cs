@@ -1,6 +1,9 @@
 using FasorHub.Data;
+using FasorHub.Models;
+using FasorHub.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.EntityFrameworkCore;
 
 namespace FasorHub.Infrastructure;
 
@@ -32,6 +35,14 @@ public class ManagerNavCounts(AppDbContext db, ILogger<ManagerNavCounts> log) : 
         await next();
     }
 
-    // Issue #10: count Pending Verification and Pending Cancellation bookings that have no session before today
-    private Task<(int Verification, int Cancellations)> CountAsync() => Task.FromResult((0, 0));
+    // Pending Verification and Pending Cancellation bookings that have no session before today
+    private async Task<(int Verification, int Cancellations)> CountAsync()
+    {
+        var today = Clock.Today();
+        int verification = await db.Bookings.CountAsync(b =>
+            b.Status == BookingStatus.PendingVerification && !b.TimeSlots.Any(s => s.Date < today));
+        int cancellations = await db.Bookings.CountAsync(b =>
+            b.Status == BookingStatus.PendingCancellation && !b.TimeSlots.Any(s => s.Date < today));
+        return (verification, cancellations);
+    }
 }
