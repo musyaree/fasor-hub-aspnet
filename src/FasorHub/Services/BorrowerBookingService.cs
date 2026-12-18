@@ -160,7 +160,59 @@ public class BorrowerBookingService(AppDbContext db)
     }
 
     // #7: a borrower sees their own bookings, a manager sees everyone's; every filter is optional
-    public Task<List<BookingView>> HistoryAsync(long userId, bool manager, BookingStatus? status, long? facilityId,
-        DateOnly? start, DateOnly? end) =>
-        throw new NotImplementedException("Issue #7");
+    public async Task<List<BookingView>> HistoryAsync(long userId, bool manager, BookingStatus? status, long? facilityId,
+        DateOnly? start, DateOnly? end)
+    {
+        var today = Clock.Today();
+
+        // Build query with filters
+        var query = db.Bookings
+            .AsNoTracking()
+            .Include(b => b.User)
+            .Include(b => b.TimeSlots)
+                .ThenInclude(s => s.Facility)
+            .AsQueryable();
+
+        // Borrower sees only their own; manager sees all
+        if (!manager)
+        {
+            query = query.Where(b => b.UserId == userId);
+        }
+
+        // Filter by status
+        if (status is not null)
+        {
+            query = query.Where(b => b.Status == status);
+        }
+
+        // Order by newest first
+        query = query.OrderByDescending(b => b.CreatedAt);
+
+        var bookings = await query.ToListAsync();
+
+        // Convert to views and apply date/facility filters (need slot data)
+        var views = bookings
+            .Select(b => BookingView.From(b, today))
+            .Where(v => v is not null)
+            .Cast<BookingView>()
+            .ToList();
+
+        // Filter by facility (manager only, needs slot's facility)
+        if (facilityId is not null)
+        {
+            views = views.Where(v => v.Facility.Id == facilityId).ToList();
+        }
+
+        // Filter by date range
+        if (start is not null)
+        {
+            views = views.Where(v => v.Date >= start).ToList();
+        }
+        if (end is not null)
+        {
+            views = views.Where(v => v.Date <= end).ToList();
+        }
+
+        return views;
+    }
 }
