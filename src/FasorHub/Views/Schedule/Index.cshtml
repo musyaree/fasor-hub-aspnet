@@ -98,7 +98,7 @@ else
                                 <label class="slot-item @(available ? "" : "slot-item--disabled")">
                                     @if (available)
                                     {
-                                        <input type="checkbox" name="slots" value="@slot.Id" class="slot-item__check">
+                                        <input type="checkbox" name="slots" value="@slot.Id" class="slot-item__check" data-slot-checkbox>
                                     }
                                     else
                                     {
