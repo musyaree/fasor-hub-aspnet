@@ -82,12 +82,34 @@ public class BookingReviewService(AppDbContext db)
     }
 
     // #12: cancellation requests whose date has not passed, in the order they were requested
-    public Task<List<BookingView>> CancellationQueueAsync(long? facilityId) =>
-        throw new NotImplementedException("Issue #12");
+    public async Task<List<BookingView>> CancellationQueueAsync(long? facilityId)
+    {
+        var today = Clock.Today();
+        var bookings = await db.Bookings.AsNoTracking()
+            .Include(b => b.User)
+            .Include(b => b.TimeSlots).ThenInclude(s => s.Facility)
+            .Where(b => b.Status == BookingStatus.PendingCancellation
+                && b.TimeSlots.Any(s => s.Date >= today && (facilityId == null || s.FacilityId == facilityId)))
+            .AsSplitQuery()
+            .OrderBy(b => b.CancellationRequestedAt).ThenBy(b => b.Id)
+            .ToListAsync();
+        return bookings.Select(b => BookingView.From(b, today, cancellationQueue: true)).OfType<BookingView>().ToList();
+    }
 
     // #12: cancels the booking and releases its sessions when it had been approved (Locks.ReleaseIfApprovedAsync)
     public Task ConfirmCancellationAsync(long bookingId) =>
-        throw new NotImplementedException("Issue #12");
+        db.InTransactionAsync(async () =>
+        {
+            // The booking is locked before its status is checked, so a request cannot release its sessions twice
+            var booking = await Locks.BookingAsync(db, bookingId);
+            if (booking is null || booking.Status != BookingStatus.PendingCancellation)
+            {
+                throw new BookingStatusChangedException("p32");
+            }
+            booking.Status = BookingStatus.Cancelled;
+            await db.SaveChangesAsync();
+            await Locks.ReleaseIfApprovedAsync(db, booking);
+        });
 
     // #13: runs every overdue booking through ExpireOverdueAsync and returns how many changed
     public Task<int> ExpireAllOverdueAsync() =>
