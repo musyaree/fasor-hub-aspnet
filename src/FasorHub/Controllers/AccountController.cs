@@ -63,8 +63,8 @@ public class AccountController(AuthService auth) : AppController
         }
         catch (ValidationException e)
         {
-            ViewData["Error"] = e.Message;
-            ViewData["ErrorKey"] = e.Message; // For aria-invalid on email field when p22
+            ViewData["Error"] = e.MessageKey; // The view looks the text up by key
+            ViewData["ErrorKey"] = e.MessageKey; // For aria-invalid on email field when p22
             ViewData["Name"] = name?.Trim();
             ViewData["Email"] = email?.Trim();
             ViewData["Identity"] = identity?.Trim();
