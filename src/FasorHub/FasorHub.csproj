@@ -16,6 +16,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Lets the tests start the whole app in memory -->
+    <InternalsVisibleTo Include="FasorHub.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="Resources\messages_en.properties" LogicalName="messages_en.properties" />
     <EmbeddedResource Include="Resources\schema.sql" LogicalName="schema.sql" />
   </ItemGroup>
