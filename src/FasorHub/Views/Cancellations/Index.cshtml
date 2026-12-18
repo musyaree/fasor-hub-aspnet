@@ -1,9 +1,158 @@
+@using FasorHub.Models
+@using FasorHub.ViewModels
 @{
     ViewData["Title"] = Msg.Get("ui_nav_cancellations");
     ViewData["Subtitle"] = Msg.Get("ui_cancel_subtitle");
     ViewData["CurrentPage"] = "cancellations";
+
+    bool noBookings = ViewData["NoBookings"] as bool? ?? true;
+    var bookings = ViewData["Bookings"] as List<BookingView> ?? [];
+    var selected = ViewData["Selected"] as BookingView;
 }
-@* Issue #6: port of the JSP page goes here *@
-<section class="card">
-  <partial name="_Empty" model='new EmptyState(Msg.Get("p01"), "info")' />
-</section>
+
+@if (noBookings)
+{
+    <section class="card">
+        <partial name="_Empty" model='new EmptyState(Msg.Get("p27"), "event_available")' />
+    </section>
+}
+else
+{
+    <div class="cancel-layout" data-async-region>
+        @* Booking list *@
+        <section class="card">
+            <h2 class="card__title">@Msg.Get("ui_cancel_list")</h2>
+
+            @* Desktop table *@
+            <div class="table-wrap">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>@Msg.Get("ui_facility")</th>
+                            <th>@Msg.Get("ui_date")</th>
+                            <th>@Msg.Get("ui_sessions")</th>
+                            <th>@Msg.Get("ui_status")</th>
+                            <th><span class="sr-only">@Msg.Get("ui_actions")</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in bookings)
+                        {
+                            bool isSelected = selected?.Id == item.Id;
+                            <tr id="row-@item.Id" class="@(isSelected ? "table__row--selected" : "")" aria-current="@(isSelected ? "true" : null)">
+                                <td class="table__strong">@item.FacilityName</td>
+                                <td>@item.DateLabel</td>
+                                <td>@item.SlotRanges</td>
+                                <td><partial name="_Badge" model="Badge.Of(item.Status)" /></td>
+                                <td>
+                                    <a href="/cancellations?booking=@item.Id"
+                                       class="btn @(isSelected ? "btn--primary" : "btn--secondary")"
+                                       data-async-link>
+                                        @(isSelected ? Msg.Get("ui_selected") : Msg.Get("ui_select"))
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @* Mobile card view *@
+            <div class="card-list">
+                @foreach (var item in bookings)
+                {
+                    bool isSelected = selected?.Id == item.Id;
+                    <div id="card-@item.Id" class="card-list__item @(isSelected ? "card-list__item--selected" : "")">
+                        <div class="card-list__header">
+                            <span class="card-list__title">@item.FacilityName</span>
+                            <partial name="_Badge" model="Badge.Of(item.Status)" />
+                        </div>
+                        <div class="card-list__meta">
+                            @item.DateLabel &middot; @item.SlotRanges
+                        </div>
+                        <div class="card-list__actions">
+                            <a href="/cancellations?booking=@item.Id"
+                               class="btn @(isSelected ? "btn--primary" : "btn--secondary")"
+                               data-async-link>
+                                @(isSelected ? Msg.Get("ui_selected") : Msg.Get("ui_select"))
+                            </a>
+                        </div>
+                    </div>
+                }
+            </div>
+        </section>
+
+        @* Detail panel with cancel form *@
+        @if (selected is not null)
+        {
+            <section class="card" aria-labelledby="detail-title">
+                <h2 id="detail-title" class="card__title card__title--divided" tabindex="-1">@Msg.Get("ui_details")</h2>
+
+                <dl class="detail">
+                    <div class="detail__item">
+                        <dt>@Msg.Get("ui_facility")</dt>
+                        <dd>@selected.FacilityName</dd>
+                    </div>
+                    <div class="detail__item">
+                        <dt>@Msg.Get("ui_date")</dt>
+                        <dd>@selected.DateLabel</dd>
+                    </div>
+                    <div class="detail__item">
+                        <dt>@Msg.Get("ui_sessions")</dt>
+                        <dd>@selected.SlotRanges</dd>
+                    </div>
+                    <div class="detail__item">
+                        <dt>@Msg.Get("ui_unit")</dt>
+                        <dd>@selected.Booking.OrganizationUnit</dd>
+                    </div>
+                    <div class="detail__item">
+                        <dt>@Msg.Get("ui_participants")</dt>
+                        <dd>@selected.Booking.ParticipantCount</dd>
+                    </div>
+                    <div class="detail__item">
+                        <dt>@Msg.Get("ui_contact")</dt>
+                        <dd>@selected.Booking.Contact</dd>
+                    </div>
+                    <div class="detail__item detail__item--wide detail__item--text">
+                        <dt>@Msg.Get("ui_purpose")</dt>
+                        <dd>@selected.Booking.Purpose</dd>
+                    </div>
+                    <div class="detail__item">
+                        <dt>@Msg.Get("ui_submitted")</dt>
+                        <dd>@selected.SubmittedLabel</dd>
+                    </div>
+                    <div class="detail__item">
+                        <dt>@Msg.Get("ui_status")</dt>
+                        <dd><partial name="_Badge" model="Badge.Of(selected.Status)" /></dd>
+                    </div>
+                </dl>
+
+                <form method="post" action="/cancellations" class="cancel-form">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="booking" value="@selected.Id">
+
+                    <div class="form-group">
+                        <label for="reason" class="form-label">@Msg.Get("ui_cancel_reason")</label>
+                        <textarea id="reason" name="reason" class="form-input form-textarea" maxlength="255" required
+                                  placeholder="@Msg.Get("ui_cancel_reason_placeholder")" rows="3"></textarea>
+                        <span class="form-hint">@Msg.Get("ui_cancel_reason_hint")</span>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn--danger">@Msg.Get("ui_request_cancellation")</button>
+                    </div>
+                </form>
+            </section>
+        }
+        else
+        {
+            @* Placeholder when nothing is selected *@
+            <section class="card cancel__placeholder">
+                <div class="empty-state">
+                    <span class="material-symbols-outlined empty-state__icon" aria-hidden="true">touch_app</span>
+                    <p class="empty-state__message">@Msg.Get("ui_select_to_cancel")</p>
+                </div>
+            </section>
+        }
+    </div>
+}

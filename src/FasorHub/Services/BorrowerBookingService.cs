@@ -100,12 +100,64 @@ public class BorrowerBookingService(AppDbContext db)
     }
 
     // #6: pending or approved bookings of the user whose date has not passed
-    public Task<List<BookingView>> CancellableForAsync(long userId) =>
-        throw new NotImplementedException("Issue #6");
+    public async Task<List<BookingView>> CancellableForAsync(long userId)
+    {
+        var today = Clock.Today();
+
+        // Load bookings with user, slots, and facility in one query (no N+1)
+        var bookings = await db.Bookings
+            .AsNoTracking()
+            .Include(b => b.User)
+            .Include(b => b.TimeSlots)
+                .ThenInclude(s => s.Facility)
+            .Where(b => b.UserId == userId &&
+                        (b.Status == BookingStatus.PendingVerification || b.Status == BookingStatus.Approved))
+            .OrderByDescending(b => b.CreatedAt)
+            .ToListAsync();
+
+        // Filter to bookings whose date has not passed
+        return bookings
+            .Select(b => BookingView.From(b, today))
+            .Where(v => v is not null && v.Date >= today)
+            .Cast<BookingView>()
+            .ToList();
+    }
 
     // #6: moves the booking to Pending Cancellation and keeps its previous status
-    public Task RequestCancellationAsync(long userId, long bookingId, string? reason) =>
-        throw new NotImplementedException("Issue #6");
+    public async Task RequestCancellationAsync(long userId, long bookingId, string? reason)
+    {
+        // Validate reason
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            throw new ValidationException("p07");
+        }
+
+        await db.InTransactionAsync(async () =>
+        {
+            // Lock the booking first
+            var booking = await Locks.BookingAsync(db, bookingId);
+
+            // Check: booking must exist and belong to the user
+            if (booking is null || booking.UserId != userId)
+            {
+                throw new ValidationException("p31");
+            }
+
+            // Check: booking must be PendingVerification or Approved
+            if (booking.Status != BookingStatus.PendingVerification && booking.Status != BookingStatus.Approved)
+            {
+                throw new ValidationException("p31");
+            }
+
+            // Update status
+            booking.PreviousStatus = booking.Status;
+            booking.Status = BookingStatus.PendingCancellation;
+            booking.CancellationReason = reason.Trim();
+            booking.CancellationRequestedAt = DateTime.UtcNow;
+
+            await db.SaveChangesAsync();
+        });
+    }
 
     // #7: a borrower sees their own bookings, a manager sees everyone's; every filter is optional
     public Task<List<BookingView>> HistoryAsync(long userId, bool manager, BookingStatus? status, long? facilityId,
