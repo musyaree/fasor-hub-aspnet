@@ -1,5 +1,6 @@
 @using FasorHub.Models
 @using FasorHub.ViewModels
+@using System.Globalization
 @{
     ViewData["Title"] = Msg.Get("ui_nav_schedule");
     ViewData["Subtitle"] = Msg.Get("ui_schedule_subtitle");
@@ -13,6 +14,10 @@
     var selectedDate = ViewData["SelectedDate"] as DateOnly?;
     var slots = ViewData["Slots"] as List<TimeSlot>;
     var today = ViewData["Today"] as DateOnly? ?? DateOnly.FromDateTime(DateTime.Today);
+    var userName = ViewData["UserName"] as string ?? "";
+    var userPhone = ViewData["UserPhone"] as string ?? "";
+
+    string dateFormatted = selectedDate?.ToString("d MMMM yyyy", CultureInfo.InvariantCulture) ?? "";
 }
 
 @if (noFacilities)
@@ -23,81 +28,181 @@
 }
 else
 {
-    <div class="schedule">
-        @* Step 1: Select Schedule *@
-        <section class="card schedule__step">
-            <h2 class="schedule__heading">@Msg.Get("ui_step1")</h2>
+    <form id="booking-form" method="post" action="/schedule" data-booking-form>
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="facility" value="@selectedFacility!.Id">
+        <input type="hidden" name="month" value="@grid!.Param">
+        @if (selectedDate is not null)
+        {
+            <input type="hidden" name="date" value="@selectedDate.Value.ToString("yyyy-MM-dd")">
+        }
 
-            <div class="schedule__section">
-                @* Facility selector *@
-                <div class="form-group">
-                    <label for="facility-select" class="form-label">@Msg.Get("ui_facility")</label>
-                    <select id="facility-select" class="form-input form-select"
-                            onchange="window.location.href='/schedule?facility='+this.value+'&month=@grid!.Param'">
-                        @foreach (var f in facilities!)
-                        {
-                            if (f.Id == selectedFacility!.Id)
+        <div class="schedule">
+            @* Step 1: Select Schedule *@
+            <section class="card schedule__step">
+                <h2 class="schedule__heading">@Msg.Get("ui_step1")</h2>
+
+                <div class="schedule__section">
+                    @* Facility selector *@
+                    <div class="form-group">
+                        <label for="facility-select" class="form-label">@Msg.Get("ui_facility")</label>
+                        <select id="facility-select" class="form-input form-select"
+                                onchange="window.location.href='/schedule?facility='+this.value+'&month=@grid!.Param'">
+                            @foreach (var f in facilities!)
                             {
-                                <option value="@f.Id" selected>@f.Name</option>
-                            }
-                            else
-                            {
-                                <option value="@f.Id">@f.Name</option>
-                            }
-                        }
-                    </select>
-                    <span class="form-hint">@Msg.Get("ui_facility_type"): @selectedFacility!.Type.Name</span>
-                </div>
-
-                @* Calendar *@
-                <partial name="_Calendar" model='new CalendarModel(grid!, selectedFacility!.Id, selectedDate, "/schedule")' />
-
-                @if (noSelectableDates)
-                {
-                    <p class="notice notice--info">@Msg.Get("p01")</p>
-                }
-            </div>
-        </section>
-
-        @* Step 2: Sessions list (issue #3) and booking form (issue #4) *@
-        <section class="card schedule__step">
-            <h2 class="schedule__heading">@Msg.Get("ui_step2")</h2>
-
-            <div class="schedule__section">
-                <h3 class="schedule__subheading">@Msg.Get("ui_sessions_title")</h3>
-
-                @if (selectedDate is null)
-                {
-                    <p class="text-muted">@Msg.Get("p25")</p>
-                }
-                else if (slots is null || slots.Count == 0)
-                {
-                    <p class="text-muted">@Msg.Get("p01")</p>
-                }
-                else
-                {
-                    <div class="slot-list" data-slot-list>
-                        @foreach (var slot in slots)
-                        {
-                            bool available = slot.IsAvailable(today);
-                            <label class="slot-item @(available ? "" : "slot-item--disabled")">
-                                @if (available)
+                                if (f.Id == selectedFacility!.Id)
                                 {
-                                    <input type="checkbox" name="slots" value="@slot.Id" class="slot-item__check">
+                                    <option value="@f.Id" selected>@f.Name</option>
                                 }
                                 else
                                 {
-                                    <input type="checkbox" name="slots" value="@slot.Id" class="slot-item__check" disabled>
+                                    <option value="@f.Id">@f.Name</option>
                                 }
-                                <span class="slot-item__time">@slot.Range</span>
-                                <partial name="_Badge" model="Badge.Of(slot.Status)" />
-                            </label>
-                        }
+                            }
+                        </select>
+                        <span class="form-hint">@Msg.Get("ui_facility_type"): @selectedFacility!.Type.Name</span>
                     </div>
-                }
-            </div>
 
-            @* Issue #4: Booking form will go here *@
-        </section>
-    </div>
+                    @* Calendar *@
+                    <partial name="_Calendar" model='new CalendarModel(grid!, selectedFacility!.Id, selectedDate, "/schedule")' />
+
+                    @if (noSelectableDates)
+                    {
+                        <p class="notice notice--info">@Msg.Get("p01")</p>
+                    }
+                </div>
+            </section>
+
+            @* Step 2: Booking Details *@
+            <section class="card schedule__step">
+                <h2 class="schedule__heading">@Msg.Get("ui_step2")</h2>
+
+                @* Sessions list *@
+                <div class="schedule__section">
+                    <h3 class="schedule__subheading">@Msg.Get("ui_sessions_title")</h3>
+
+                    @if (selectedDate is null)
+                    {
+                        <p class="text-muted">@Msg.Get("p25")</p>
+                    }
+                    else if (slots is null || slots.Count == 0)
+                    {
+                        <p class="text-muted">@Msg.Get("p01")</p>
+                    }
+                    else
+                    {
+                        <div class="slot-list" data-slot-list>
+                            @foreach (var slot in slots)
+                            {
+                                bool available = slot.IsAvailable(today);
+                                <label class="slot-item @(available ? "" : "slot-item--disabled")">
+                                    @if (available)
+                                    {
+                                        <input type="checkbox" name="slots" value="@slot.Id" class="slot-item__check">
+                                    }
+                                    else
+                                    {
+                                        <input type="checkbox" value="@slot.Id" class="slot-item__check" disabled>
+                                    }
+                                    <span class="slot-item__time">@slot.Range</span>
+                                    <partial name="_Badge" model="Badge.Of(slot.Status)" />
+                                </label>
+                            }
+                        </div>
+                    }
+                </div>
+
+                @* Summary *@
+                <div class="schedule__section">
+                    <h3 class="schedule__subheading">@Msg.Get("ui_summary")</h3>
+
+                    @if (selectedDate is null || slots is null || slots.Count == 0)
+                    {
+                        <p class="text-muted">@Msg.Get("ui_no_session_selected")</p>
+                    }
+                    else
+                    {
+                        <dl class="summary">
+                            <dt>@Msg.Get("ui_facility")</dt>
+                            <dd>@selectedFacility!.Name</dd>
+                            <dt>@Msg.Get("ui_date")</dt>
+                            <dd>@dateFormatted</dd>
+                            <dt>@Msg.Get("ui_sessions")</dt>
+                            <dd data-selected-count data-template="@Msg.Get("ui_sessions_selected")">@Msg.Get("ui_no_session_selected")</dd>
+                        </dl>
+                    }
+                </div>
+
+                @* Applicant data *@
+                <div class="schedule__section">
+                    <h3 class="schedule__subheading">@Msg.Get("ui_applicant_data")</h3>
+
+                    <div class="form-group">
+                        <label for="name" class="form-label">@Msg.Get("ui_name")</label>
+                        <input type="text" id="name" class="form-input" value="@userName" disabled>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="unit" class="form-label">@Msg.Get("ui_unit")</label>
+                        <input type="text" id="unit" name="unit" class="form-input" maxlength="50"
+                               placeholder="@Msg.Get("ui_ph_unit")" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="participants" class="form-label">@Msg.Get("ui_participants")</label>
+                        <input type="number" id="participants" name="participants" class="form-input"
+                               min="1" max="999" placeholder="@Msg.Get("ui_ph_participants")" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="contact" class="form-label">@Msg.Get("ui_contact")</label>
+                        <input type="text" id="contact" name="contact" class="form-input" maxlength="20"
+                               placeholder="@Msg.Get("ui_ph_contact")" value="@userPhone" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="purpose" class="form-label">@Msg.Get("ui_purpose")</label>
+                        <textarea id="purpose" name="purpose" class="form-input" maxlength="200"
+                                  placeholder="@Msg.Get("ui_ph_purpose")" required></textarea>
+                    </div>
+                </div>
+
+                @* Submit button - opens terms dialog *@
+                <button type="button" class="btn btn--primary" data-dialog-open="terms-dialog" data-submit-btn disabled>
+                    @Msg.Get("ui_submit_booking")
+                </button>
+
+                @* Terms dialog *@
+                <div id="terms-dialog" class="dialog-backdrop" hidden>
+                    <div class="dialog" role="dialog" aria-labelledby="terms-title" aria-modal="true">
+                        <div class="dialog__header">
+                            <h3 id="terms-title" class="dialog__title">@Msg.Get("ui_terms_title")</h3>
+                            <button type="button" class="dialog__close" data-dialog-close aria-label="@Msg.Get("ui_close")">
+                                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                            </button>
+                        </div>
+                        <div class="dialog__body">
+                            <p>@Msg.Get("ui_terms_intro")</p>
+                            <ol class="terms-list">
+                                <li>@Msg.Get("ui_terms_1")</li>
+                                <li>@Msg.Get("ui_terms_2")</li>
+                                <li>@Msg.Get("ui_terms_3")</li>
+                                <li>@Msg.Get("ui_terms_4")</li>
+                                <li>@Msg.Get("ui_terms_5")</li>
+                                <li>@Msg.Get("ui_terms_6")</li>
+                            </ol>
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="agree-terms" data-agree-checkbox>
+                                <span>@Msg.Get("ui_terms_agree")</span>
+                            </label>
+                        </div>
+                        <div class="dialog__footer">
+                            <button type="button" class="btn" data-dialog-close>@Msg.Get("ui_cancel")</button>
+                            <button type="submit" class="btn btn--primary" data-confirm-btn disabled>@Msg.Get("ui_terms_submit")</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </form>
 }

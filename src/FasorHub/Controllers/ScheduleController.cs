@@ -11,7 +11,7 @@ namespace FasorHub.Controllers;
 
 // /schedule (issue #3 and #4)
 [Authorize(Roles = Roles.Borrower)]
-public class ScheduleController(AppDbContext db, ScheduleService schedule) : AppController
+public class ScheduleController(AppDbContext db, ScheduleService schedule, BorrowerBookingService booking) : AppController
 {
     [HttpGet("/schedule")]
     public async Task<IActionResult> Index(long? facility, string? month, string? date)
@@ -74,6 +74,33 @@ public class ScheduleController(AppDbContext db, ScheduleService schedule) : App
         ViewData["Slots"] = slots;
         ViewData["Today"] = today;
 
+        // Pass user info for the form
+        ViewData["UserName"] = User.DisplayName();
+        ViewData["UserPhone"] = User.PhoneNumber();
+
         return View();
+    }
+
+    [HttpPost("/schedule")]
+    public async Task<IActionResult> Submit(long facility, string? month, string? date,
+        [FromForm(Name = "slots")] long[]? slots,
+        string? unit, int participants, string? contact, string? purpose)
+    {
+        try
+        {
+            var slotIds = slots ?? [];
+            await booking.SubmitAsync(CurrentUserId, unit, participants, contact, purpose, slotIds);
+            FlashSuccess("p02");
+            return Redirect("/booking-status");
+        }
+        catch (ValidationException e)
+        {
+            FlashError(e.Message);
+            // Redirect back to the schedule page with the same params
+            string redirectUrl = $"/schedule?facility={facility}";
+            if (!string.IsNullOrEmpty(month)) redirectUrl += $"&month={month}";
+            if (!string.IsNullOrEmpty(date)) redirectUrl += $"&date={date}";
+            return Redirect(redirectUrl);
+        }
     }
 }
