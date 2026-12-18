@@ -10,9 +10,70 @@ public class BorrowerBookingService(AppDbContext db)
     private readonly AppDbContext db = db;
 
     // #4: one to four sessions of one facility on one date; locks the sessions by id, then saves in one transaction
-    public Task<long> SubmitAsync(long userId, string? unit, int participants, string? contact, string? purpose,
-        IReadOnlyCollection<long> slotIds) =>
-        throw new NotImplementedException("Issue #4");
+    public async Task<long> SubmitAsync(long userId, string? unit, int participants, string? contact, string? purpose,
+        IReadOnlyCollection<long> slotIds)
+    {
+        // Input validation before the transaction
+        if (string.IsNullOrWhiteSpace(unit) || string.IsNullOrWhiteSpace(contact) ||
+            string.IsNullOrWhiteSpace(purpose) || participants < 1)
+        {
+            throw new ValidationException("p03");
+        }
+        if (slotIds is null || slotIds.Count == 0 || slotIds.Count > 4)
+        {
+            throw new ValidationException("p03");
+        }
+
+        var today = Clock.Today();
+
+        return await db.InTransactionAsync(async () =>
+        {
+            // Lock slots in id order to prevent deadlock
+            var slots = await Locks.SlotsByIdsAsync(db, slotIds);
+
+            // Check: all requested slots must exist
+            if (slots.Count != slotIds.Count)
+            {
+                throw new ValidationException("p04");
+            }
+
+            // Check: all slots must be from the same facility and same date
+            long facilityId = slots[0].FacilityId;
+            DateOnly date = slots[0].Date;
+            if (slots.Any(s => s.FacilityId != facilityId || s.Date != date))
+            {
+                throw new ValidationException("p04");
+            }
+
+            // Check: all slots must be available (not past, not occupied, not closed)
+            if (slots.Any(s => !s.IsAvailable(today)))
+            {
+                throw new ValidationException("p04");
+            }
+
+            // Create the booking
+            var booking = new Booking
+            {
+                UserId = userId,
+                OrganizationUnit = unit!.Trim(),
+                ParticipantCount = participants,
+                Contact = contact!.Trim(),
+                Purpose = purpose!.Trim(),
+                Status = BookingStatus.PendingVerification,
+                CreatedAt = DateTime.UtcNow,
+            };
+            db.Bookings.Add(booking);
+
+            // Link the slots to the booking (many-to-many)
+            foreach (var slot in slots)
+            {
+                booking.TimeSlots.Add(slot);
+            }
+
+            await db.SaveChangesAsync();
+            return booking.Id;
+        });
+    }
 
     // #5: the user's bookings dated today or later, newest first
     public Task<List<BookingView>> UpcomingForAsync(long userId) =>
