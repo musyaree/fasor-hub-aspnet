@@ -1,9 +1,128 @@
+@model CancellationRequestsPage
 @{
     ViewData["Title"] = Msg.Get("ui_nav_cancellation_requests");
     ViewData["Subtitle"] = Msg.Get("ui_cancellation_requests_subtitle");
     ViewData["CurrentPage"] = "cancellation-requests";
+    const string baseUrl = "/cancellation-requests";
+    var filterQuery = Model.FacilityFilter is null ? "" : "&facility=" + Model.FacilityFilter;
+    var selected = Model.Selected;
 }
-@* Issue #12: port of the JSP page goes here *@
-<section class="card">
-  <partial name="_Empty" model='new EmptyState(Msg.Get("p01"), "info")' />
+<section class="card filter-card">
+  <form method="get" action="@baseUrl" class="filter-bar">
+    <div class="form-group">
+      <label class="form-label" for="facility">@Msg.Get("ui_facility")</label>
+      <select class="form-input form-select" id="facility" name="facility" onchange="this.form.submit()">
+        <option value="">@Msg.Get("ui_all_facilities")</option>
+        @foreach (var option in Model.Facilities)
+        {
+          <option value="@option.Id" selected="@(Model.FacilityFilter == option.Id)">@option.Name</option>
+        }
+      </select>
+    </div>
+    <div class="filter-bar__actions">
+      <button class="btn btn--primary" type="submit">@Msg.Get("ui_apply")</button>
+      <a class="btn btn--secondary" href="@baseUrl">@Msg.Get("ui_reset")</a>
+    </div>
+  </form>
 </section>
+
+@if (Model.FilterEmpty)
+{
+  <section class="card">
+    <h2 class="card__title card__title--divided">@Msg.Get("ui_nav_cancellation_requests")</h2>
+    <partial name="_Empty" model='new EmptyState(Msg.Get("p33"), "search")' />
+  </section>
+}
+else if (Model.Queue.Count == 0)
+{
+  @* P29: no cancellation is waiting *@
+  <section class="card">
+    <h2 class="card__title card__title--divided">@Msg.Get("ui_nav_cancellation_requests")</h2>
+    <partial name="_Empty" model='new EmptyState(Msg.Get("p29"), "event_busy")' />
+  </section>
+}
+else
+{
+  <div data-async-region>
+    <section class="card">
+      <h2 class="card__title">@Msg.Get("ui_nav_cancellation_requests")</h2>
+
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>@Msg.Get("ui_requested")</th>
+              <th>@Msg.Get("ui_requester")</th>
+              <th>@Msg.Get("ui_facility")</th>
+              <th>@Msg.Get("ui_date")</th>
+              <th><span class="sr-only">@Msg.Get("ui_select")</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach (var item in Model.Queue)
+            {
+              bool isSelected = selected?.Id == item.Id;
+              <tr class="@(isSelected ? "table__row--selected" : null)" aria-current="@(isSelected ? "true" : null)">
+                <td>@item.SubmittedLabel</td>
+                <td class="table__strong">@item.RequesterName (@item.RequesterIdentity)</td>
+                <td>@item.FacilityName</td>
+                <td>@item.DateLabel</td>
+                <td class="text-right">
+                  <a data-async-link class="btn @(isSelected ? "btn--primary" : "btn--secondary")"
+                     href="@baseUrl?booking=@item.Id@filterQuery">@Msg.Get(isSelected ? "ui_selected" : "ui_select")</a>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card-list">
+        @foreach (var item in Model.Queue)
+        {
+          <div class="card-list__item @(selected?.Id == item.Id ? "card-list__item--selected" : null)">
+            <div class="card-list__header">
+              <span class="card-list__title">@item.RequesterName</span>
+              <span class="card-list__meta">@item.SubmittedLabel</span>
+            </div>
+            <div class="card-list__meta">@item.FacilityName, @item.DateLabel</div>
+            <div class="card-list__actions">
+              <a data-async-link class="btn btn--secondary" href="@baseUrl?booking=@item.Id@filterQuery">@Msg.Get("ui_select")</a>
+            </div>
+          </div>
+        }
+      </div>
+    </section>
+
+    @* The selected request and the confirm button *@
+    @if (selected is not null)
+    {
+      <section class="card" aria-labelledby="detail-title">
+        <h2 id="detail-title" class="card__title card__title--divided">@Msg.Get("ui_details")</h2>
+
+        <dl class="detail">
+          <div class="detail__item"><dt>@Msg.Get("ui_requester")</dt><dd>@selected.RequesterName (@selected.RequesterIdentity)</dd></div>
+          <div class="detail__item"><dt>@Msg.Get("ui_unit")</dt><dd>@selected.Booking.OrganizationUnit</dd></div>
+          <div class="detail__item"><dt>@Msg.Get("ui_contact")</dt><dd>@selected.Booking.Contact</dd></div>
+          <div class="detail__item"><dt>@Msg.Get("ui_participants")</dt><dd>@selected.Booking.ParticipantCount</dd></div>
+          <div class="detail__item"><dt>@Msg.Get("ui_facility")</dt><dd>@selected.FacilityName</dd></div>
+          <div class="detail__item"><dt>@Msg.Get("ui_date")</dt><dd>@selected.DateLabel</dd></div>
+          <div class="detail__item"><dt>@Msg.Get("ui_sessions")</dt><dd>@selected.SlotRanges</dd></div>
+          @* The previous status is saved when the borrower asks to cancel *@
+          <div class="detail__item"><dt>@Msg.Get("ui_previous_status")</dt><dd>@selected.Booking.PreviousStatus?.Label()</dd></div>
+          <div class="detail__item detail__item--wide detail__item--text"><dt>@Msg.Get("ui_cancel_reason")</dt><dd>@selected.Booking.CancellationReason</dd></div>
+          <div class="detail__item detail__item--wide detail__item--text"><dt>@Msg.Get("ui_purpose")</dt><dd>@selected.Booking.Purpose</dd></div>
+        </dl>
+
+        <div class="actions">
+          <form method="post" action="@baseUrl/confirm">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="bookingId" value="@selected.Id">
+            <input type="hidden" name="facility" value="@Model.FacilityFilter">
+            <button type="submit" class="btn btn--primary">@Msg.Get("ui_confirm_cancellation")</button>
+          </form>
+        </div>
+      </section>
+    }
+  </div>
+}
