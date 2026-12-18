@@ -6,9 +6,10 @@ using Microsoft.EntityFrameworkCore;
 namespace FasorHub.Services;
 
 // Everything a manager decides about bookings (Lane B). Each method names the issue that fills it in.
-public class BookingReviewService(AppDbContext db)
+public class BookingReviewService(AppDbContext db, ILogger<BookingReviewService> log)
 {
     private readonly AppDbContext db = db;
+    private readonly ILogger<BookingReviewService> log = log;
 
     public const int MaxReason = 255;
 
@@ -112,10 +113,65 @@ public class BookingReviewService(AppDbContext db)
         });
 
     // #13: runs every overdue booking through ExpireOverdueAsync and returns how many changed
-    public Task<int> ExpireAllOverdueAsync() =>
-        throw new NotImplementedException("Issue #13");
+    public async Task<int> ExpireAllOverdueAsync()
+    {
+        var today = Clock.Today();
+        var ids = await db.Bookings.AsNoTracking()
+            .Where(b => (b.Status == BookingStatus.PendingVerification || b.Status == BookingStatus.PendingCancellation)
+                && b.TimeSlots.Any(s => s.Date < today))
+            .OrderBy(b => b.Id)
+            .Select(b => b.Id)
+            .ToListAsync();
+
+        int changed = 0;
+        foreach (long id in ids)
+        {
+            try
+            {
+                if (await ExpireOverdueAsync(id))
+                {
+                    changed++;
+                }
+            }
+            catch (Exception e)
+            {
+                // One failing booking never stops the others
+                log.LogWarning(e, "Could not handle overdue booking {BookingId}", id);
+                db.ChangeTracker.Clear();
+            }
+        }
+        return changed;
+    }
 
     // #13: one booking per transaction; running it twice changes nothing
-    public Task<bool> ExpireOverdueAsync(long bookingId) =>
-        throw new NotImplementedException("Issue #13");
+    public Task<bool> ExpireOverdueAsync(long bookingId)
+    {
+        var today = Clock.Today();
+        return db.InTransactionAsync(async () =>
+        {
+            var booking = await Locks.BookingAsync(db, bookingId);
+            if (booking is null || !await db.Bookings.AnyAsync(b => b.Id == bookingId && b.TimeSlots.Any(s => s.Date < today)))
+            {
+                return false;
+            }
+
+            if (booking.Status == BookingStatus.PendingVerification)
+            {
+                booking.Status = BookingStatus.Rejected;
+                booking.RejectionReason = Messages.Get("p26");
+                await db.SaveChangesAsync();
+                return true;
+            }
+
+            if (booking.Status == BookingStatus.PendingCancellation)
+            {
+                await Locks.ReleaseIfApprovedAsync(db, booking);
+                booking.Status = BookingStatus.Cancelled;
+                await db.SaveChangesAsync();
+                return true;
+            }
+
+            return false;
+        });
+    }
 }
