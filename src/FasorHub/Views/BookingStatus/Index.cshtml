@@ -1,9 +1,152 @@
+@using FasorHub.Models
+@using FasorHub.ViewModels
 @{
     ViewData["Title"] = Msg.Get("ui_nav_booking_status");
     ViewData["Subtitle"] = Msg.Get("ui_status_subtitle");
     ViewData["CurrentPage"] = "booking-status";
+
+    bool noBookings = ViewData["NoBookings"] as bool? ?? true;
+    var bookings = ViewData["Bookings"] as List<BookingView> ?? [];
+    var selected = ViewData["Selected"] as BookingView;
 }
-@* Issue #5: port of the JSP page goes here *@
-<section class="card">
-  <partial name="_Empty" model='new EmptyState(Msg.Get("p01"), "info")' />
-</section>
+
+@if (noBookings)
+{
+    <section class="card">
+        <partial name="_Empty" model='new EmptyState(Msg.Get("p05"), "event_available")' />
+    </section>
+}
+else
+{
+    <div class="status">
+        @* Booking list *@
+        <section class="card">
+            <h2 class="card__title">@Msg.Get("ui_status_list")</h2>
+
+            @* Desktop table *@
+            <div class="table-wrap">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>@Msg.Get("ui_facility")</th>
+                            <th>@Msg.Get("ui_date")</th>
+                            <th>@Msg.Get("ui_sessions")</th>
+                            <th>@Msg.Get("ui_status")</th>
+                            <th><span class="sr-only">@Msg.Get("ui_actions")</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in bookings)
+                        {
+                            bool isSelected = selected?.Id == item.Id;
+                            <tr id="row-@item.Id" class="@(isSelected ? "table__row--selected" : "")" aria-current="@(isSelected ? "true" : null)">
+                                <td class="table__strong">@item.FacilityName</td>
+                                <td>@item.DateLabel</td>
+                                <td>@item.SlotRanges</td>
+                                <td><partial name="_Badge" model="Badge.Of(item.Status)" /></td>
+                                <td>
+                                    <a href="/booking-status?selected=@item.Id"
+                                       class="btn @(isSelected ? "btn--primary" : "btn--secondary")"
+                                       data-select-target="row-@item.Id"
+                                       data-select-group="bookings"
+                                       aria-pressed="@(isSelected ? "true" : "false")">
+                                        @(isSelected ? Msg.Get("ui_selected") : Msg.Get("ui_select"))
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @* Mobile card view *@
+            <div class="card-list">
+                @foreach (var item in bookings)
+                {
+                    bool isSelected = selected?.Id == item.Id;
+                    <div id="card-@item.Id" class="card-list__item @(isSelected ? "card-list__item--selected" : "")">
+                        <div class="card-list__header">
+                            <span class="card-list__title">@item.FacilityName</span>
+                            <partial name="_Badge" model="Badge.Of(item.Status)" />
+                        </div>
+                        <div class="card-list__meta">
+                            @item.DateLabel &middot; @item.SlotRanges
+                        </div>
+                        <div class="card-list__actions">
+                            <a href="/booking-status?selected=@item.Id"
+                               class="btn @(isSelected ? "btn--primary" : "btn--secondary")"
+                               data-select-target="card-@item.Id"
+                               data-select-group="bookings-mobile"
+                               aria-pressed="@(isSelected ? "true" : "false")">
+                                @(isSelected ? Msg.Get("ui_selected") : Msg.Get("ui_select"))
+                            </a>
+                        </div>
+                    </div>
+                }
+            </div>
+        </section>
+
+        @* Detail panels *@
+        @foreach (var item in bookings)
+        {
+            bool isSelected = selected?.Id == item.Id;
+            <section id="detail-@item.Id" class="card status__detail" data-detail-for="row-@item.Id" @(isSelected ? "" : "hidden")>
+                <h2 id="detail-title-@item.Id" class="card__title card__title--divided" tabindex="-1">@Msg.Get("ui_details")</h2>
+
+                <dl class="detail">
+                    <div class="detail__item">
+                        <dt>@Msg.Get("ui_facility")</dt>
+                        <dd>@item.FacilityName</dd>
+                    </div>
+                    <div class="detail__item">
+                        <dt>@Msg.Get("ui_date")</dt>
+                        <dd>@item.DateLabel</dd>
+                    </div>
+                    <div class="detail__item">
+                        <dt>@Msg.Get("ui_sessions")</dt>
+                        <dd>@item.SlotRanges</dd>
+                    </div>
+                    <div class="detail__item">
+                        <dt>@Msg.Get("ui_unit")</dt>
+                        <dd>@item.Booking.OrganizationUnit</dd>
+                    </div>
+                    <div class="detail__item">
+                        <dt>@Msg.Get("ui_participants")</dt>
+                        <dd>@item.Booking.ParticipantCount</dd>
+                    </div>
+                    <div class="detail__item">
+                        <dt>@Msg.Get("ui_contact")</dt>
+                        <dd>@item.Booking.Contact</dd>
+                    </div>
+                    <div class="detail__item detail__item--wide detail__item--text">
+                        <dt>@Msg.Get("ui_purpose")</dt>
+                        <dd>@item.Booking.Purpose</dd>
+                    </div>
+                    <div class="detail__item">
+                        <dt>@Msg.Get("ui_submitted")</dt>
+                        <dd>@item.SubmittedLabel</dd>
+                    </div>
+                    <div class="detail__item">
+                        <dt>@Msg.Get("ui_status")</dt>
+                        <dd><partial name="_Badge" model="Badge.Of(item.Status)" /></dd>
+                    </div>
+                    @if (item.Status == BookingStatus.Rejected && !string.IsNullOrEmpty(item.Booking.RejectionReason))
+                    {
+                        <div class="detail__item detail__item--wide">
+                            <dt>@Msg.Get("ui_rejection_reason")</dt>
+                            <dd class="detail__rejection">@item.Booking.RejectionReason</dd>
+                        </div>
+                    }
+                </dl>
+            </section>
+        }
+
+        @* Placeholder when nothing is selected (shown by JS) *@
+        <section id="detail-placeholder" class="card status__detail status__placeholder" hidden>
+            <div class="empty-state">
+                <span class="material-symbols-outlined empty-state__icon" aria-hidden="true">touch_app</span>
+                <p class="empty-state__message">@Msg.Get("ui_select_booking")</p>
+            </div>
+        </section>
+    </div>
+}
